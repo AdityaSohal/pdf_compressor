@@ -226,15 +226,9 @@ optimizeButton.addEventListener("click", () => {
         return;
     }
 
-
-    /*
-     * Compression engine will be implemented
-     * in Stage 2.
-     */
-
     showStatus(
-        "Compression engine coming next",
-        "The PDF has been selected successfully. Stage 2 will add the actual PDF optimization."
+        "Coming in Stage 2",
+        "The PDF compression engine has not been added yet."
     );
 
 });
