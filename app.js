@@ -1,315 +1,204 @@
-const dropZone = document.getElementById("dropZone");
-const fileInput = document.getElementById("fileInput");
-
-const fileSection = document.getElementById("fileSection");
-const fileName = document.getElementById("fileName");
-const fileSize = document.getElementById("fileSize");
-
-const removeButton = document.getElementById("removeButton");
-
-const optimizeButton =
-    document.getElementById("optimizeButton");
-
-const targetStatus =
-    document.getElementById("targetStatus");
-
-const status =
-    document.getElementById("status");
-
-const statusTitle =
-    document.getElementById("statusTitle");
-
-const statusMessage =
-    document.getElementById("statusMessage");
-
-
-// =========================================
-// CONSTANTS
-// =========================================
-
-// 50 KB = 50,000 bytes.
-//
-// We deliberately use 50,000 bytes rather than
-// 51,200 bytes because many upload portals use
-// a strict decimal 50 KB limit.
+"use strict";
 
 const MAX_SIZE = 50_000;
 
-
-// =========================================
-// CURRENT FILE
-// =========================================
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+const fileSection = document.getElementById("fileSection");
+const fileName = document.getElementById("fileName");
+const fileSize = document.getElementById("fileSize");
+const removeButton = document.getElementById("removeButton");
+const optimizeButton = document.getElementById("optimizeButton");
+const targetStatus = document.getElementById("targetStatus");
+const status = document.getElementById("status");
+const spinner = document.getElementById("spinner");
+const statusTitle = document.getElementById("statusTitle");
+const statusMessage = document.getElementById("statusMessage");
+const result = document.getElementById("result");
+const resultTitle = document.getElementById("resultTitle");
+const resultSize = document.getElementById("resultSize");
+const downloadButton = document.getElementById("downloadButton");
 
 let selectedFile = null;
+let downloadUrl = null;
 
+function waitForPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("PDF.js could not be loaded. Check your internet connection and refresh the page.")), 15000);
+        window.addEventListener("pdfjs-ready", () => {
+            clearTimeout(timer);
+            resolve(window.pdfjsLib);
+        }, { once: true });
+    });
+}
 
-// =========================================
-// OPEN FILE PICKER
-// =========================================
-
-dropZone.addEventListener("click", () => {
-    fileInput.click();
-});
-
-
-// Allow keyboard activation.
-
-dropZone.addEventListener("keydown", (event) => {
-
-    if (
-        event.key === "Enter" ||
-        event.key === " "
-    ) {
-        event.preventDefault();
+dropZone.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
         fileInput.click();
     }
-
 });
-
-
-// =========================================
-// FILE INPUT
-// =========================================
-
-fileInput.addEventListener("change", (event) => {
-
-    const files = event.target.files;
-
-    if (!files || files.length === 0) {
-        return;
-    }
-
-    handleFile(files[0]);
-
+fileInput.addEventListener("change", e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
 });
-
-
-// =========================================
-// DRAG & DROP
-// =========================================
-
-dropZone.addEventListener("dragover", (event) => {
-
-    event.preventDefault();
-
+dropZone.addEventListener("dragover", e => {
+    e.preventDefault();
     dropZone.classList.add("dragging");
-
 });
-
-
-dropZone.addEventListener("dragleave", () => {
-
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragging"));
+dropZone.addEventListener("drop", e => {
+    e.preventDefault();
     dropZone.classList.remove("dragging");
-
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
 });
-
-
-dropZone.addEventListener("drop", (event) => {
-
-    event.preventDefault();
-
-    dropZone.classList.remove("dragging");
-
-    const files = event.dataTransfer.files;
-
-    if (!files || files.length === 0) {
-        return;
-    }
-
-    handleFile(files[0]);
-
-});
-
-
-// =========================================
-// HANDLE FILE
-// =========================================
 
 function handleFile(file) {
-
-    // Validate PDF
-
     if (!isPDF(file)) {
-
-        showError(
-            "Invalid file",
-            "Please select a PDF file."
-        );
-
-        resetFileInput();
-
+        showStatus("Invalid file", "Please select a PDF file.", false);
         return;
     }
-
-
-    // Store file
-
     selectedFile = file;
-
-
-    // Update UI
-
     fileName.textContent = file.name;
-
-    fileSize.textContent =
-        formatBytes(file.size);
-
-
+    fileSize.textContent = formatBytes(file.size);
     fileSection.classList.remove("hidden");
-
     optimizeButton.disabled = false;
-
-
-    // Update target status
-
-    if (file.size <= MAX_SIZE) {
-
-        targetStatus.textContent = "Already under 50 KB";
-
-    } else {
-
-        targetStatus.textContent = "Needs optimization";
-
-    }
-
-
     hideStatus();
-
+    hideResult();
+    targetStatus.textContent = file.size <= MAX_SIZE ? "Already under 50 KB" : "Needs optimization";
 }
-
-
-// =========================================
-// PDF VALIDATION
-// =========================================
 
 function isPDF(file) {
-
-    const extension =
-        file.name.toLowerCase().endsWith(".pdf");
-
-    const mimeType =
-        file.type === "application/pdf";
-
-    return extension || mimeType;
-
+    return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 }
 
-
-// =========================================
-// REMOVE FILE
-// =========================================
-
 removeButton.addEventListener("click", () => {
-
     selectedFile = null;
-
-    resetFileInput();
-
+    fileInput.value = "";
     fileSection.classList.add("hidden");
-
     optimizeButton.disabled = true;
-
     targetStatus.textContent = "Ready";
-
     hideStatus();
-
+    hideResult();
 });
 
+optimizeButton.addEventListener("click", async () => {
+    if (!selectedFile) return;
+    optimizeButton.disabled = true;
+    hideResult();
 
-// =========================================
-// OPTIMIZE BUTTON
-// =========================================
-
-optimizeButton.addEventListener("click", () => {
-
-    if (!selectedFile) {
+    if (selectedFile.size <= MAX_SIZE) {
+        showStatus("Already under 50 KB", "The original PDF already meets the limit.", false);
+        createDownload(selectedFile, selectedFile.name);
+        optimizeButton.disabled = false;
         return;
     }
 
-    showStatus(
-        "Coming in Stage 2",
-        "The PDF compression engine has not been added yet."
-    );
+    try {
+        showStatus("Starting", "Loading the PDF compressor...", true);
+        const pdfjsLib = await waitForPdfJs();
+        const pdfData = await selectedFile.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: pdfData }).promise;
 
+        const settings = [
+            { dpi: 100, quality: 0.60 }, { dpi: 90, quality: 0.55 },
+            { dpi: 80, quality: 0.50 }, { dpi: 72, quality: 0.45 },
+            { dpi: 65, quality: 0.40 }, { dpi: 60, quality: 0.35 },
+            { dpi: 55, quality: 0.30 }, { dpi: 50, quality: 0.25 },
+            { dpi: 45, quality: 0.20 }, { dpi: 40, quality: 0.15 },
+            { dpi: 35, quality: 0.10 }
+        ];
+
+        let best = null;
+        for (let i = 0; i < settings.length; i++) {
+            const s = settings[i];
+            showStatus("Optimizing PDF", `Attempt ${i + 1}/${settings.length}: ${s.dpi} DPI, ${Math.round(s.quality * 100)}% quality`, true);
+            await new Promise(requestAnimationFrame);
+            const blob = await createCompressedPDF(pdf, s.dpi, s.quality);
+            console.log(`Attempt ${i + 1}: ${blob.size} bytes`);
+            if (blob.size <= MAX_SIZE) {
+                best = blob;
+                break;
+            }
+        }
+
+        if (!best) {
+            showStatus("Could not reach 50 KB", "This PDF needs a stronger compression method. We will add a black-and-white mode next.", false);
+            targetStatus.textContent = "Could not reach 50 KB";
+            optimizeButton.disabled = false;
+            return;
+        }
+
+        showStatus("Success", `Created a PDF of ${formatBytes(best.size)}.`, false);
+        targetStatus.textContent = "Under 50 KB";
+        resultTitle.textContent = "PDF optimized";
+        resultSize.textContent = `${formatBytes(best.size)} / 50 KB`;
+        createDownload(best, createOutputName(selectedFile.name));
+    } catch (error) {
+        console.error(error);
+        showStatus("Compression failed", error.message || "Something went wrong.", false);
+    } finally {
+        optimizeButton.disabled = false;
+    }
 });
 
+async function createCompressedPDF(pdf, dpi, quality) {
+    let output = null;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const width = page.view[2];
+        const height = page.view[3];
+        const viewport = page.getViewport({ scale: dpi / 72 });
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d", { alpha: false });
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        context.fillStyle = "white";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: context, viewport }).promise;
+        const jpeg = canvas.toDataURL("image/jpeg", quality);
 
-// =========================================
-// SHOW STATUS
-// =========================================
+        if (!output) {
+            output = new window.jspdf.jsPDF({
+                orientation: width > height ? "landscape" : "portrait",
+                unit: "pt", format: [width, height], compress: true
+            });
+        } else {
+            output.addPage([width, height], width > height ? "landscape" : "portrait");
+        }
+        output.addImage(jpeg, "JPEG", 0, 0, width, height, undefined, "FAST");
+        canvas.width = 1;
+        canvas.height = 1;
+    }
+    return output.output("blob");
+}
 
-function showStatus(title, message) {
+function createDownload(blob, filename) {
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = URL.createObjectURL(blob);
+    downloadButton.href = downloadUrl;
+    downloadButton.download = filename;
+    result.classList.remove("hidden");
+}
 
+function createOutputName(name) {
+    const dot = name.lastIndexOf(".");
+    return dot === -1 ? `${name}_optimized.pdf` : `${name.substring(0, dot)}_optimized.pdf`;
+}
+
+function showStatus(title, message, loading) {
     statusTitle.textContent = title;
-
     statusMessage.textContent = message;
-
+    spinner.classList.toggle("hidden", !loading);
     status.classList.remove("hidden");
-
 }
 
-
-// =========================================
-// HIDE STATUS
-// =========================================
-
-function hideStatus() {
-
-    status.classList.add("hidden");
-
-}
-
-
-// =========================================
-// SHOW ERROR
-// =========================================
-
-function showError(title, message) {
-
-    statusTitle.textContent = title;
-
-    statusMessage.textContent = message;
-
-    status.classList.remove("hidden");
-
-}
-
-
-// =========================================
-// RESET FILE INPUT
-// =========================================
-
-function resetFileInput() {
-
-    fileInput.value = "";
-
-}
-
-
-// =========================================
-// FORMAT FILE SIZE
-// =========================================
+function hideStatus() { status.classList.add("hidden"); }
+function hideResult() { result.classList.add("hidden"); }
 
 function formatBytes(bytes) {
-
-    if (bytes === 0) {
-        return "0 Bytes";
-    }
-
-
-    if (bytes < 1024) {
-        return `${bytes} Bytes`;
-    }
-
-
-    if (bytes < 1024 * 1024) {
-
-        return `${(bytes / 1024).toFixed(1)} KB`;
-
-    }
-
-
+    if (bytes < 1024) return `${bytes} Bytes`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-
 }
-
