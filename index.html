@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="description"
+        content="Compress PDF files to a maximum size of 50 KB directly in your browser."
+    >
+
+    <title>PDF Optimizer — 50 KB</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <main class="app">
+
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">PDF</div>
+
+                <div>
+                    <h1>PDF Optimizer</h1>
+                    <p>Compress your PDF to 50 KB or less</p>
+                </div>
+            </div>
+        </header>
+
+
+        <!-- Main Card -->
+        <section class="card">
+
+            <!-- Upload Area -->
+            <div
+                class="drop-zone"
+                id="dropZone"
+                tabindex="0"
+                role="button"
+                aria-label="Select PDF file"
+            >
+
+                <div class="upload-icon">
+                    ↑
+                </div>
+
+                <h2>Drop your PDF here</h2>
+
+                <p>
+                    or
+                    <span class="browse-text">browse your files</span>
+                </p>
+
+                <span class="file-limit">
+                    PDF files only
+                </span>
+
+                <input
+                    type="file"
+                    id="fileInput"
+                    accept="application/pdf,.pdf"
+                    hidden
+                >
+
+            </div>
+
+
+            <!-- Selected File -->
+            <div
+                class="file-section hidden"
+                id="fileSection"
+            >
+
+                <div class="file-info">
+
+                    <div class="pdf-icon">
+                        PDF
+                    </div>
+
+                    <div class="file-details">
+                        <h3 id="fileName">document.pdf</h3>
+                        <p id="fileSize">0 KB</p>
+                    </div>
+
+                    <button
+                        class="remove-button"
+                        id="removeButton"
+                        type="button"
+                        aria-label="Remove selected PDF"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- Target -->
+            <div class="target-box">
+
+                <div>
+                    <span class="target-label">
+                        Maximum file size
+                    </span>
+
+                    <strong>
+                        50 KB
+                    </strong>
+                </div>
+
+                <div class="target-status" id="targetStatus">
+                    Ready
+                </div>
+
+            </div>
+
+
+            <!-- Optimize Button -->
+            <button
+                class="optimize-button"
+                id="optimizeButton"
+                type="button"
+                disabled
+            >
+                Optimize PDF
+            </button>
+
+
+            <!-- Status -->
+            <div
+                class="status hidden"
+                id="status"
+            >
+                <div class="spinner"></div>
+
+                <div>
+                    <strong id="statusTitle">
+                        Processing...
+                    </strong>
+
+                    <p id="statusMessage">
+                        Please wait.
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- Privacy -->
+        <section class="privacy">
+
+            <div class="privacy-icon">
+                ✓
+            </div>
+
+            <div>
+                <strong>Your files stay private</strong>
+
+                <p>
+                    Files will be processed directly in your browser.
+                    Nothing is uploaded to a server.
+                </p>
+            </div>
+
+        </section>
+
+
+        <!-- Footer -->
+        <footer>
+            <p>
+                PDF Optimizer · Maximum output size: 50 KB
+            </p>
+        </footer>
+
+    </main>
+
+
+    <script src="app.js"></script>
+
+</body>
+</html>
